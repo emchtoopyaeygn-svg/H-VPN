@@ -15,6 +15,7 @@ import android.text.InputType
 import android.widget.TextView
 import com.maymi.hvpn.vpn.StoredTunnel
 import com.maymi.hvpn.vpn.ProxyProfile
+import com.maymi.hvpn.vpn.AutoConfigUpdater
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
