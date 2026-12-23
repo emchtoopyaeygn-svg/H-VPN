@@ -33,7 +33,6 @@ class HVpnService : VpnService(), CommandServerHandler {
     private lateinit var platform: HVpnPlatformInterface
     @Volatile private var commandServer: CommandServer? = null
     @Volatile private var activeConfig: String? = null
-    @Volatile private var setupComplete = false
 
     override fun onCreate() {
         super.onCreate()
@@ -76,31 +75,35 @@ class HVpnService : VpnService(), CommandServerHandler {
 
     private suspend fun startLibbox(config: String, socialBoostOnly: Boolean) {
         check(VpnService.prepare(this) == null) { "Android VPN permission has not been granted." }
-        Libbox.parseConfig(config)
-        if (!setupComplete) {
-            val working = getExternalFilesDir(null) ?: filesDir
-            working.mkdirs()
-            val options = SetupOptions().apply {
-                basePath = filesDir.absolutePath
-                workingPath = working.absolutePath
-                tempPath = cacheDir.absolutePath
-                fixAndroidStack = true
-                commandServerListenPort = 0
-                commandServerSecret = ""
-                logMaxLines = 1000L
-                debug = BuildConfig.DEBUG
-                crashReportSource = "H-VPN"
-                appVersion = BuildConfig.VERSION_CODE.toString()
-                appMarketingVersion = BuildConfig.VERSION_NAME
-                oomKillerEnabled = false
-                oomKillerDisabled = true
-                oomMemoryLimit = 0L
-                powerReportEnabled = false
-                platformMetadata = "Android ${Build.VERSION.SDK_INT} / ${Build.MODEL}"
+        if (!libboxSetupComplete) {
+            synchronized(LIBBOX_SETUP_LOCK) {
+                if (!libboxSetupComplete) {
+                    val working = getExternalFilesDir(null) ?: filesDir
+                    working.mkdirs()
+                    val options = SetupOptions().apply {
+                        basePath = filesDir.absolutePath
+                        workingPath = working.absolutePath
+                        tempPath = cacheDir.absolutePath
+                        fixAndroidStack = true
+                        commandServerListenPort = 0
+                        commandServerSecret = ""
+                        logMaxLines = 1000L
+                        debug = BuildConfig.DEBUG
+                        crashReportSource = "H-VPN"
+                        appVersion = BuildConfig.VERSION_CODE.toString()
+                        appMarketingVersion = BuildConfig.VERSION_NAME
+                        oomKillerEnabled = false
+                        oomKillerDisabled = true
+                        oomMemoryLimit = 0L
+                        powerReportEnabled = false
+                        platformMetadata = "Android ${Build.VERSION.SDK_INT} / ${Build.MODEL}"
+                    }
+                    Libbox.setup(options)
+                    libboxSetupComplete = true
+                }
             }
-            Libbox.setup(options)
-            setupComplete = true
         }
+        Libbox.parseConfig(config)
         if (commandServer == null) {
             commandServer = checkNotNull(Libbox.newCommandServer(this, platform))
             commandServer!!.start()
@@ -222,6 +225,8 @@ class HVpnService : VpnService(), CommandServerHandler {
         private const val TAG = "HVpnService"
         private const val CHANNEL_ID = "hvpn_tunnel"
         private const val NOTIFICATION_ID = 7301
+        private val LIBBOX_SETUP_LOCK = Any()
+        @Volatile private var libboxSetupComplete = false
 
         val SOCIAL_APP_PACKAGES = listOf(
             "com.facebook.katana",
