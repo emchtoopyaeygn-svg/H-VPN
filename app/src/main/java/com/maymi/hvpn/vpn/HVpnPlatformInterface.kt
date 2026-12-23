@@ -32,7 +32,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface as AndroidNetworkInterface
 
-private class ListStringIterator(private val values: List<String>) : StringIterator {
+internal class HvpStringIterator(private val values: List<String>) : StringIterator {
     private var index = 0
     override fun hasNext(): Boolean = index < values.size
     override fun len(): Int = values.size
@@ -145,7 +145,7 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
             userId = uid
             userName = packages.firstOrNull() ?: ""
             processPath = ""
-            androidPackageNames = ListStringIterator(packages)
+            androidPackageNames = HvpStringIterator(packages)
         }
     }
 
@@ -194,7 +194,7 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
                 index = ni.index
                 mtu = runCatching { ni.mtu }.getOrDefault(0)
                 this.name = name
-                addresses = ListStringIterator(ni.interfaceAddresses.map {
+                addresses = HvpStringIterator(ni.interfaceAddresses.map {
                     val address = if (it.address is Inet6Address) it.address.hostAddress else it.address.hostAddress
                     "$address/${it.networkPrefixLength}"
                 })
@@ -210,8 +210,8 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
                     else -> Libbox.InterfaceTypeOther
                 }
-                dnsServer = ListStringIterator(properties.dnsServers.mapNotNull { it.hostAddress })
-                gateway = ListStringIterator(properties.routes.mapNotNull { route ->
+                dnsServer = HvpStringIterator(properties.dnsServers.mapNotNull { it.hostAddress })
+                gateway = HvpStringIterator(properties.routes.mapNotNull { route ->
                     route.gateway?.takeUnless { it.isAnyLocalAddress }?.hostAddress
                 })
                 metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
