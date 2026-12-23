@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
+import com.maymi.hvpn.BuildConfig
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.SystemProxyStatus
@@ -73,7 +74,7 @@ class HVpnService : VpnService(), CommandServerHandler {
 
     private suspend fun startLibbox(config: String, socialBoostOnly: Boolean) {
         check(VpnService.prepare(this) == null) { "Android VPN permission has not been granted." }
-        check(io.nekohasekai.libbox.parseConfig(config) == null) { "Invalid sing-box configuration." }
+        io.nekohasekai.libbox.parseConfig(config)
         if (commandServer == null) {
             val working = getExternalFilesDir(null) ?: filesDir
             working.mkdirs()
