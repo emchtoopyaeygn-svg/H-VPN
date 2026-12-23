@@ -1,15 +1,19 @@
 package com.maymi.hvpn
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.text.InputType
 import android.widget.TextView
 import com.maymi.hvpn.vpn.StoredTunnel
+import com.maymi.hvpn.vpn.ProxyProfile
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -58,6 +62,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 24)
         }
+        val importProxy = Button(this).apply {
+            text = "IMPORT VLESS / VMESS LINK"
+            setOnClickListener { showProxyImportDialog() }
+        }
         val import = Button(this).apply {
             text = "IMPORT WIREGUARD CONFIG"
             setOnClickListener {
@@ -80,6 +88,7 @@ class MainActivity : Activity() {
         root.addView(title, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(status, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(configLabel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        root.addView(importProxy, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(import, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(connect, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(disconnect, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -111,11 +120,48 @@ class MainActivity : Activity() {
     }
 
     private fun refreshConfigLabel() {
-        configLabel.text = if (configText.isNullOrBlank()) {
-            "No WireGuard config imported"
+        val wireGuardState = if (configText.isNullOrBlank()) {
+            "WireGuard: not imported"
         } else {
-            "WireGuard config saved on this device"
+            "WireGuard: profile saved"
         }
+        val proxyState = prefs.getString(KEY_PROXY_CONFIG, null)?.let {
+            "VLESS / VMess: profile saved (engine integration pending)"
+        } ?: "VLESS / VMess: not imported"
+        configLabel.text = "$wireGuardState\n$proxyState"
+    }
+
+    private fun showProxyImportDialog() {
+        val editor = EditText(this).apply {
+            hint = "Paste a vless:// or vmess:// link"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            maxLines = 7
+            setPadding(28, 20, 28, 20)
+            setTextColor(android.graphics.Color.WHITE)
+            setHintTextColor(android.graphics.Color.GRAY)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Import proxy link")
+            .setMessage("The link is saved locally. VLESS / VMess tunnel startup is not enabled yet.")
+            .setView(editor)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                try {
+                    val profile = ProxyProfile.parse(editor.text.toString())
+                    prefs.edit()
+                        .putString(KEY_PROXY_CONFIG, profile.singBoxConfig)
+                        .putString(KEY_PROXY_NAME, profile.name)
+                        .putString(KEY_PROXY_PROTOCOL, profile.protocol)
+                        .putString(KEY_PROXY_SERVER, profile.server)
+                        .apply()
+                    refreshConfigLabel()
+                    status.text = "${profile.protocol} PROFILE SAVED · ENGINE PENDING"
+                } catch (e: Exception) {
+                    status.text = "IMPORT FAILED · ${e.message ?: "INVALID LINK"}"
+                }
+            }
+            .show()
     }
 
     private fun requestVpnPermissionAndConnect() {
@@ -167,5 +213,9 @@ class MainActivity : Activity() {
         private const val REQUEST_IMPORT = 4106
         private const val REQUEST_VPN_PERMISSION = 4107
         private const val KEY_CONFIG = "wireguard_config"
+        private const val KEY_PROXY_CONFIG = "proxy_singbox_config"
+        private const val KEY_PROXY_NAME = "proxy_name"
+        private const val KEY_PROXY_PROTOCOL = "proxy_protocol"
+        private const val KEY_PROXY_SERVER = "proxy_server"
     }
 }
