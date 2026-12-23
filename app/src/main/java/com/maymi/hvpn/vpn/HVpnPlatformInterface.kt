@@ -72,8 +72,10 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
         val builder = vpn.Builder().setSession("H-VPN").setMtu(options.mtu)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
-        for (address in options.inet4Address.toList()) builder.addAddress(address.address(), address.prefix())
-        for (address in options.inet6Address.toList()) builder.addAddress(address.address(), address.prefix())
+        val inet4Addresses = options.inet4Address.toList()
+        val inet6Addresses = options.inet6Address.toList()
+        for (address in inet4Addresses) builder.addAddress(address.address(), address.prefix())
+        for (address in inet6Addresses) builder.addAddress(address.address(), address.prefix())
 
         if (options.autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
@@ -82,11 +84,11 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val v4 = options.inet4RouteAddress.toList()
                 if (v4.isNotEmpty()) v4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
-                else if (options.inet4Address.toList().isNotEmpty()) builder.addRoute("0.0.0.0", 0)
+                else if (inet4Addresses.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
                 val v6 = options.inet6RouteAddress.toList()
                 if (v6.isNotEmpty()) v6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
-                else if (options.inet6Address.toList().isNotEmpty()) builder.addRoute("::", 0)
+                else if (inet6Addresses.isNotEmpty()) builder.addRoute("::", 0)
 
                 options.inet4RouteExcludeAddress.toList().forEach {
                     builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix()))
