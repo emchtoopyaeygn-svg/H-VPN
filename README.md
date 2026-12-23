@@ -2,24 +2,36 @@
 
 An Android VPN client project for Myanmar-focused connectivity experiments.
 
-## Project status
+## Current implementation status
 
-This repository currently contains the Android build scaffold and VPN permission/lifecycle entry point. It is **not yet a functioning VPN client**. The app deliberately does not display a false Connected state or create a dummy tunnel.
+The Android app now has a real WireGuard tunnel path based on the official WireGuard Android tunnel library:
 
-## Planned implementation
+- Import a WireGuard `.conf` file using Android's document picker.
+- Validate the file with the WireGuard configuration parser before saving it.
+- Store the selected profile in the app's private preferences.
+- Request Android VPN consent and bring the tunnel up through WireGuard's Go backend.
+- Disconnect through the backend and report success only after the backend call returns.
 
-- One-tap Android VPN permission and connection flow.
-- WireGuard tunnel integration with a supported, verifiable provider.
-- Social-app split tunneling and an All Apps mode.
-- Dark deep-space / liquid-glass interface and connection telemetry.
-- GitHub Actions debug APK builds.
+The imported configuration is stored locally on the device. Treat it as a secret: it contains the private key. Do not share it or commit it to this repository.
 
-## Important provider limitation
+**Provider setup is still required.** This implementation does not yet create provider credentials automatically, choose a server, or guarantee that an imported server is reachable. It is not yet verified on a physical Android device.
 
-A client application cannot create a working VPN server by itself. A working tunnel requires a reachable VPN endpoint and valid peer credentials. The proposed public Cloudflare WARP registration URL is not treated as a guaranteed, supported public API; it must be validated before use. No paid hosting, paid API, subscription, or user-supplied secret is part of this project plan.
+## Provider research and constraints
 
-Free connectivity cannot be guaranteed across every Myanmar carrier or Wi-Fi network. Server availability, filtering, and network conditions are outside the app's control.
+The project requires free service with no fixed configuration expiry. A provider may still shut down a server at any time; no third-party volunteer endpoint can be guaranteed permanently online.
 
-## Build
+- VPNBook's free WireGuard profiles explicitly expire after 7 days, so they are not suitable.
+- VPN Gate is free and does not require registration, but its published anti-abuse policy says connection logs are retained for at least three months and volunteer relays retain packet-header logs. It is therefore not selected as the default provider.
+- Proton VPN has a free plan without a fixed subscription expiry and supports WireGuard, but downloading a manual WireGuard profile requires signing into a Proton account. This conflicts with the original no-signup preference.
+- No provider has yet been selected for automatic integration. The app must not silently use an unknown community server.
 
-GitHub Actions runs gradle assembleDebug on pushes, pull requests, and manual dispatch. The debug APK is uploaded as the H-VPN-debug workflow artifact when the build succeeds.
+## Planned next steps
+
+- Verify this import/connect/disconnect path with CI and then on a physical Android device.
+- Select a provider only after its expiry, account requirements, privacy policy, and Myanmar reachability are clear.
+- Add Social Boost split tunneling and All Apps mode after a provider configuration is available.
+- Add automatic key registration only if a stable, supported provider API is available.
+
+## Cost and safety constraints
+
+No paid hosting, paid API, subscription, or user-supplied secret is part of this project plan. Free connectivity cannot be guaranteed across every Myanmar carrier or Wi-Fi network. Server availability, filtering, and network conditions are outside the app's control.
