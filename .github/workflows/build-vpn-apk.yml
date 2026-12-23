@@ -21,6 +21,7 @@ jobs:
       - name: Inspect libbox 1.14.10 API
         shell: bash
         run: |
+          gradle :app:dependencies --configuration debugCompileClasspath
           AAR="$(find ~/.gradle/caches/modules-2/files-2.1 -path '*libbox*1.14.10*' -name '*.aar' -print -quit)"
           echo "AAR=$AAR"
           test -n "$AAR"
