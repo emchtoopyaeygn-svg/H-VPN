@@ -28,7 +28,7 @@ jobs:
           echo "AAR=$AAR"
           if [ -z "$AAR" ]; then find ~/.gradle/caches/modules-2/files-2.1 -iname '*libbox*' -maxdepth 8 -print; exit 0; fi
           unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
-          for cls in PlatformInterface CommandServerHandler CommandServer SetupOptions OverrideOptions SystemProxyStatus ConnectionOwner NetworkInterfaceIterator; do
+          for cls in Libbox PlatformInterface CommandServerHandler CommandServer SetupOptions OverrideOptions SystemProxyStatus ConnectionOwner NetworkInterfaceIterator StringIterator InterfaceUpdateListener NeighborUpdateListener TunOptions Notification; do
             echo "===== $cls ====="
             javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$cls" || true
           done
