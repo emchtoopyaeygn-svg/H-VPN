@@ -18,20 +18,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle assembleDebug
       - name: Inspect libbox 1.14.10 API
+        if: always()
         shell: bash
         run: |
-          gradle :app:dependencies --configuration debugCompileClasspath
-          AAR="$(find ~/.gradle/caches/modules-2/files-2.1 -path '*libbox*1.14.10*' -name '*.aar' -print -quit)"
+          AAR="$(find ~/.gradle/caches/modules-2/files-2.1 -name '*.aar' -path '*libbox*' -print -quit)"
           echo "AAR=$AAR"
-          test -n "$AAR"
+          if [ -z "$AAR" ]; then find ~/.gradle/caches/modules-2/files-2.1 -iname '*libbox*' -maxdepth 8 -print; exit 0; fi
           unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
           for cls in PlatformInterface CommandServerHandler CommandServer SetupOptions OverrideOptions SystemProxyStatus ConnectionOwner NetworkInterfaceIterator; do
             echo "===== $cls ====="
             javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$cls" || true
           done
-      - name: Build debug APK
-        run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: H-VPN-debug
