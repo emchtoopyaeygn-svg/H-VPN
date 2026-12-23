@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         backend = GoBackend(applicationContext)
+        AutoConfigUpdater.schedule(applicationContext)
         window.statusBarColor = android.graphics.Color.rgb(9, 13, 22)
         window.navigationBarColor = android.graphics.Color.rgb(9, 13, 22)
 
@@ -134,6 +135,8 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() { super.onResume(); if (::configLabel.isInitialized) refreshConfigLabel() }
+
     private fun refreshConfigLabel() {
         val wireGuardState = if (configText.isNullOrBlank()) {
             "WireGuard: not imported"
@@ -143,7 +146,10 @@ class MainActivity : Activity() {
         val proxyState = prefs.getString(KEY_PROXY_CONFIG, null)?.let {
             "VLESS / VMess: profile saved (engine integration pending)"
         } ?: "VLESS / VMess: not imported"
-        configLabel.text = "$wireGuardState\n$proxyState"
+        val communityCount = prefs.getInt("community_profile_count", 0)
+        val lastRefresh = prefs.getLong("community_profiles_updated_at", 0L)
+        val communityState = if (communityCount > 0) "Free community pool: $communityCount profiles cached" else "Free community pool: waiting for first sync"
+        configLabel.text = "$wireGuardState\n$proxyState\n$communityState"
     }
 
     private fun showProxyImportDialog() {
