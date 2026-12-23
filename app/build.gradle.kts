@@ -15,6 +15,7 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildTypes { release { isMinifyEnabled = false } }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -26,7 +27,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // sing-box native engine (VLESS, VMess, TLS and Reality support)
-    implementation("com.github.singbox-libbox:libbox-android:1.14.10")
+    implementation("com.github.singbox-android:libbox:1.14.10")
     // Retained temporarily until the libbox service migration is complete.
     implementation("com.wireguard.android:tunnel:1.0.20230706")
 }
