@@ -21,5 +21,8 @@ android {
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    // sing-box native engine (VLESS, VMess, TLS and Reality support)
+    implementation("com.github.singbox-libbox:libbox-android:1.14.10")
+    // Retained temporarily until the libbox service migration is complete.
     implementation("com.wireguard.android:tunnel:1.0.20230706")
 }
