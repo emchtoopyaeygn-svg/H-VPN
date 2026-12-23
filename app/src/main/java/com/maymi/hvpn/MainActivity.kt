@@ -95,7 +95,16 @@ class MainActivity : Activity() {
                 startActivityForResult(pick, REQUEST_IMPORT)
             }
         }
-        val socialBoost = Button(this).apply {\n            text = if (prefs.getBoolean(KEY_SOCIAL_BOOST, false)) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"\n            setOnClickListener {\n                val enabled = !prefs.getBoolean(KEY_SOCIAL_BOOST, false)\n                prefs.edit().putBoolean(KEY_SOCIAL_BOOST, enabled).apply()\n                text = if (enabled) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"\n                status.text = if (enabled) "ONLY SUPPORTED SOCIAL APPS USE VPN" else "ALL APPS USE VPN"\n            }\n        }\n        val connect = Button(this).apply {
+        val socialBoost = Button(this).apply {
+            text = if (prefs.getBoolean(KEY_SOCIAL_BOOST, false)) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"
+            setOnClickListener {
+                val enabled = !prefs.getBoolean(KEY_SOCIAL_BOOST, false)
+                prefs.edit().putBoolean(KEY_SOCIAL_BOOST, enabled).apply()
+                text = if (enabled) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"
+                status.text = if (enabled) "ONLY SUPPORTED SOCIAL APPS USE VPN" else "ALL APPS USE VPN"
+            }
+        }
+        val connect = Button(this).apply {
             text = "CONNECT"
             setOnClickListener { requestVpnPermissionAndConnect() }
         }
