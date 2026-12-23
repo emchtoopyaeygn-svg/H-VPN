@@ -56,7 +56,7 @@ object SingBoxConfigGenerator {
         val userInfo = uri.rawUserInfo?.let(::decodeComponent)
             ?: throw IllegalArgumentException("VLESS link has no UUID.")
         val uuid = userInfo.substringBefore(':').trim()
-        require(uuid.isNotBlank()) { "VLESS UUID is empty." }
+        requireUuid(uuid, "VLESS")
         val server = uri.host?.trim()?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("VLESS link has no valid server host.")
         val port = uri.port.takeIf { it in 1..65535 }
@@ -140,6 +140,7 @@ object SingBoxConfigGenerator {
             ?.takeIf { it in 1..65535 } ?: throw IllegalArgumentException("VMess link has an invalid port.")
         val uuid = source.optString("id").trim()
             .takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("VMess link has no UUID.")
+        requireUuid(uuid, "VMess")
         val network = source.optString("net", "tcp").lowercase().ifBlank { "tcp" }
         require(network in setOf("tcp", "ws", "grpc")) {
             "Unsupported VMess transport: $network (supported: tcp, ws, grpc)."
@@ -212,7 +213,7 @@ object SingBoxConfigGenerator {
                         .put("server_name", "dns.google"))
                     .put("detour", "proxy")))
             .put("rules", JSONArray()
-                .put(JSONObject().put("server", "cloudflare-doh")))
+                .put(JSONObject().put("action", "route").put("server", "cloudflare-doh")))
             .put("final", "cloudflare-doh")
 
         val tun = JSONObject()
@@ -248,6 +249,11 @@ object SingBoxConfigGenerator {
             .put("outbounds", outbounds)
             .put("route", route)
             .toString(2)
+    }
+
+    private fun requireUuid(value: String, protocol: String) {
+        val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        require(uuidPattern.matches(value)) { "$protocol link has an invalid UUID." }
     }
 
     private fun parseQuery(rawQuery: String?): Map<String, String> {
