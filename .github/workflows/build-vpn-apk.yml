@@ -18,6 +18,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Inspect libbox 1.14.10 API
+        shell: bash
+        run: |
+          AAR="$(find ~/.gradle/caches/modules-2/files-2.1 -path '*libbox*1.14.10*' -name '*.aar' -print -quit)"
+          echo "AAR=$AAR"
+          test -n "$AAR"
+          unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
+          for cls in PlatformInterface CommandServerHandler CommandServer SetupOptions OverrideOptions SystemProxyStatus ConnectionOwner NetworkInterfaceIterator; do
+            echo "===== $cls ====="
+            javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$cls" || true
+          done
       - name: Build debug APK
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
