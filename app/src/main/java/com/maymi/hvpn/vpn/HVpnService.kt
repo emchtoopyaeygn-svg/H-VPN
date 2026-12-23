@@ -11,30 +11,29 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.maymi.hvpn.BuildConfig
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
-import com.maymi.hvpn.BuildConfig
+import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.SystemProxyStatus
-import io.nekohasekai.libbox.newCommandServer
-import io.nekohasekai.libbox.setup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
- * Foreground VPN service for sing-box/libbox. WireGuard remains a separate,
- * existing backend and is not modified by this service.
+ * Foreground VPN service backed by sing-box/libbox 1.14.10.
+ * The existing WireGuard backend remains separate and unchanged.
  */
 class HVpnService : VpnService(), CommandServerHandler {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var platform: HVpnPlatformInterface
     @Volatile private var commandServer: CommandServer? = null
     @Volatile private var activeConfig: String? = null
+    @Volatile private var setupComplete = false
 
     override fun onCreate() {
         super.onCreate()
@@ -54,59 +53,71 @@ class HVpnService : VpnService(), CommandServerHandler {
                 val socialBoostOnly = intent.getBooleanExtra(EXTRA_SOCIAL_BOOST_ONLY, false)
                 startForeground(NOTIFICATION_ID, buildNotification("Starting secure tunnel…"))
                 serviceScope.launch {
-                    runCatching {
-                        startLibbox(config, socialBoostOnly)
-                    }.onSuccess {
-                        Log.i(TAG, "libbox service started.")
-                        updateNotification("VPN connected")
-                    }.onFailure { error ->
-                        Log.e(TAG, "libbox startup failed", error)
-                        stopLibbox()
-                        updateNotification("Connection failed: ${error.message ?: "unknown error"}")
-                        stopSelf(startId)
-                    }
+                    runCatching { startLibbox(config, socialBoostOnly) }
+                        .onSuccess {
+                            Log.i(TAG, "libbox service started.")
+                            updateNotification("VPN connected")
+                        }
+                        .onFailure { error ->
+                            Log.e(TAG, "libbox startup failed", error)
+                            stopLibbox()
+                            updateNotification("Connection failed: ${error.message ?: "unknown error"}")
+                            stopSelf(startId)
+                        }
                 }
             }
-            ACTION_DISCONNECT -> serviceScope.launch { stopLibbox(); stopSelf(startId) }
+            ACTION_DISCONNECT -> serviceScope.launch {
+                stopLibbox()
+                stopSelf(startId)
+            }
         }
         return START_NOT_STICKY
     }
 
     private suspend fun startLibbox(config: String, socialBoostOnly: Boolean) {
         check(VpnService.prepare(this) == null) { "Android VPN permission has not been granted." }
-        io.nekohasekai.libbox.parseConfig(config)
-        if (commandServer == null) {
+        Libbox.parseConfig(config)
+        if (!setupComplete) {
             val working = getExternalFilesDir(null) ?: filesDir
             working.mkdirs()
-            setup(SetupOptions(
-                basePath = filesDir.absolutePath,
-                workingPath = working.absolutePath,
-                tempPath = cacheDir.absolutePath,
-                fixAndroidStack = true,
-                commandServerListenPort = 0,
-                commandServerSecret = "",
-                logMaxLines = 1000,
-                debug = BuildConfig.DEBUG,
-                crashReportSource = "H-VPN",
-                appVersion = BuildConfig.VERSION_CODE.toString(),
-                appMarketingVersion = BuildConfig.VERSION_NAME,
-                oomKillerEnabled = false,
-                oomKillerDisabled = true,
-                oomMemoryLimit = 0L,
-                powerReportEnabled = false,
+            val options = SetupOptions().apply {
+                basePath = filesDir.absolutePath
+                workingPath = working.absolutePath
+                tempPath = cacheDir.absolutePath
+                fixAndroidStack = true
+                commandServerListenPort = 0
+                commandServerSecret = ""
+                logMaxLines = 1000L
+                debug = BuildConfig.DEBUG
+                crashReportSource = "H-VPN"
+                appVersion = BuildConfig.VERSION_CODE.toString()
+                appMarketingVersion = BuildConfig.VERSION_NAME
+                oomKillerEnabled = false
+                oomKillerDisabled = true
+                oomMemoryLimit = 0L
+                powerReportEnabled = false
                 platformMetadata = "Android ${Build.VERSION.SDK_INT} / ${Build.MODEL}"
-            ))
-            val server = checkNotNull(newCommandServer(this, platform))
-            server.start()
-            commandServer = server
+            }
+            Libbox.setup(options)
+            setupComplete = true
         }
+        if (commandServer == null) {
+            commandServer = checkNotNull(Libbox.newCommandServer(this, platform))
+            commandServer!!.start()
+        }
+
         activeConfig = config
         val included = if (socialBoostOnly) getInstalledSocialPackages(this) else emptyList()
         if (socialBoostOnly) {
             check(included.isNotEmpty()) { "Social Boost is enabled, but no supported social app is installed." }
         }
         val excluded = if (socialBoostOnly) emptyList() else listOf(packageName)
-        commandServer!!.startOrReloadService(config, OverrideOptions(false, included, excluded))
+        val override = OverrideOptions().apply {
+            autoRedirect = false
+            includePackage = HvpStringIterator(included)
+            excludePackage = HvpStringIterator(excluded)
+        }
+        commandServer!!.startOrReloadService(config, override)
     }
 
     private fun stopLibbox() {
@@ -119,7 +130,10 @@ class HVpnService : VpnService(), CommandServerHandler {
             runCatching { server.close() }
                 .onFailure { Log.w(TAG, "Error closing libbox command server", it) }
         }
-        if (::platform.isInitialized) platform.closeTun()
+        if (::platform.isInitialized) {
+            platform.closeTun()
+            platform.closeDefaultInterfaceMonitor(null)
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -132,12 +146,21 @@ class HVpnService : VpnService(), CommandServerHandler {
         val config = activeConfig ?: return
         serviceScope.launch {
             runCatching {
-                commandServer?.startOrReloadService(config, OverrideOptions(false, emptyList(), listOf(packageName)))
+                val override = OverrideOptions().apply {
+                    autoRedirect = false
+                    includePackage = HvpStringIterator(emptyList())
+                    excludePackage = HvpStringIterator(listOf(packageName))
+                }
+                commandServer?.startOrReloadService(config, override)
             }.onFailure { Log.e(TAG, "libbox reload failed", it) }
         }
     }
 
-    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus(false, false)
+    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus().apply {
+        available = false
+        enabled = false
+    }
+
     override fun setSystemProxyEnabled(enabled: Boolean) = Unit
     override fun triggerNativeCrash() = Unit
     override fun writeDebugMessage(message: String) { Log.d(TAG, "libbox: $message") }
@@ -158,8 +181,7 @@ class HVpnService : VpnService(), CommandServerHandler {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "H-VPN connection", NotificationManager.IMPORTANCE_LOW)
             )
         }
@@ -175,8 +197,8 @@ class HVpnService : VpnService(), CommandServerHandler {
             .build()
 
     private fun updateNotification(message: String) {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification(message))
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message))
     }
 
     /** Retained helper for callers that need to inspect package availability. */
