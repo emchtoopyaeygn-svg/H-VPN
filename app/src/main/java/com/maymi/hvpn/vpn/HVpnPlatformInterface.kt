@@ -72,8 +72,8 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
         val builder = vpn.Builder().setSession("H-VPN").setMtu(options.mtu)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
-        for (address in options.inet4Address.toList()) builder.addAddress(address.address, address.prefix)
-        for (address in options.inet6Address.toList()) builder.addAddress(address.address, address.prefix)
+        for (address in options.inet4Address.toList()) builder.addAddress(address.address(), address.prefix())
+        for (address in options.inet6Address.toList()) builder.addAddress(address.address(), address.prefix())
 
         if (options.autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
@@ -81,22 +81,22 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val v4 = options.inet4RouteAddress.toList()
-                if (v4.isNotEmpty()) v4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                if (v4.isNotEmpty()) v4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
                 else if (options.inet4Address.toList().isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
                 val v6 = options.inet6RouteAddress.toList()
-                if (v6.isNotEmpty()) v6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                if (v6.isNotEmpty()) v6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
                 else if (options.inet6Address.toList().isNotEmpty()) builder.addRoute("::", 0)
 
                 options.inet4RouteExcludeAddress.toList().forEach {
-                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix))
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix()))
                 }
                 options.inet6RouteExcludeAddress.toList().forEach {
-                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix))
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix()))
                 }
             } else {
-                options.inet4RouteRange.toList().forEach { builder.addRoute(it.address, it.prefix) }
-                options.inet6RouteRange.toList().forEach { builder.addRoute(it.address, it.prefix) }
+                options.inet4RouteRange.toList().forEach { builder.addRoute(it.address(), it.prefix()) }
+                options.inet6RouteRange.toList().forEach { builder.addRoute(it.address(), it.prefix()) }
             }
         }
 
@@ -145,7 +145,7 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
             userId = uid
             userName = packages.firstOrNull() ?: ""
             processPath = ""
-            androidPackageNames = HvpStringIterator(packages)
+            setAndroidPackageNames(HvpStringIterator(packages))
         }
     }
 
@@ -195,7 +195,7 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
                 mtu = runCatching { ni.mtu }.getOrDefault(0)
                 this.name = name
                 addresses = HvpStringIterator(ni.interfaceAddresses.map {
-                    val address = if (it.address is Inet6Address) it.address.hostAddress else it.address.hostAddress
+                    val address = if (it.address() is Inet6Address) it.address().hostAddress else it.address().hostAddress
                     "$address/${it.networkPrefixLength}"
                 })
                 var flags = 0
