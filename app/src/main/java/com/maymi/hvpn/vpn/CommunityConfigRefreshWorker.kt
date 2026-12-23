@@ -74,12 +74,11 @@ class CommunityConfigRefreshWorker(
             requestMethod = "GET"
             connectTimeout = 12_000
             readTimeout = 18_000
-            instanceFollowRedirects = true
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", "H-VPN-Android/1.0")
             setRequestProperty("Accept", "text/plain")
         }
         try {
-            require(connection.url.protocol.equals("https", true)) { "Feed redirected to a non-HTTPS address" }
             require(connection.responseCode in 200..299) {
                 "Feed returned HTTP ${connection.responseCode}"
             }
