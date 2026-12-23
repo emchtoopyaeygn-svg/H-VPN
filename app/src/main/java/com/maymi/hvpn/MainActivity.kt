@@ -3,6 +3,8 @@ package com.maymi.hvpn
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.maymi.hvpn.vpn.HVpnService
 import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
@@ -93,7 +95,7 @@ class MainActivity : Activity() {
                 startActivityForResult(pick, REQUEST_IMPORT)
             }
         }
-        val connect = Button(this).apply {
+        val socialBoost = Button(this).apply {\n            text = if (prefs.getBoolean(KEY_SOCIAL_BOOST, false)) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"\n            setOnClickListener {\n                val enabled = !prefs.getBoolean(KEY_SOCIAL_BOOST, false)\n                prefs.edit().putBoolean(KEY_SOCIAL_BOOST, enabled).apply()\n                text = if (enabled) "SOCIAL BOOST: ON" else "SOCIAL BOOST: OFF"\n                status.text = if (enabled) "ONLY SUPPORTED SOCIAL APPS USE VPN" else "ALL APPS USE VPN"\n            }\n        }\n        val connect = Button(this).apply {
             text = "CONNECT"
             setOnClickListener { requestVpnPermissionAndConnect() }
         }
@@ -107,6 +109,7 @@ class MainActivity : Activity() {
         root.addView(configLabel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(importProxy, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(import, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        root.addView(socialBoost, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(connect, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(disconnect, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setContentView(root)
@@ -132,7 +135,7 @@ class MainActivity : Activity() {
                     status.text = "CONFIG ERROR: ${e.message ?: "INVALID FILE"}"
                 }
             }
-            REQUEST_VPN_PERMISSION -> connectTunnel()
+            REQUEST_VPN_PERMISSION -> connectSelectedTunnel()
         }
     }
 
@@ -145,7 +148,7 @@ class MainActivity : Activity() {
             "WireGuard: profile saved"
         }
         val proxyState = prefs.getString(KEY_PROXY_CONFIG, null)?.let {
-            "VLESS / VMess: profile saved (engine integration pending)"
+            "VLESS / VMess: profile saved (libbox)"
         } ?: "VLESS / VMess: not imported"
         val communityCount = prefs.getInt("community_profile_count", 0)
         val lastRefresh = prefs.getLong("community_profiles_updated_at", 0L)
@@ -165,7 +168,7 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Import proxy link")
-            .setMessage("The link is saved locally. VLESS / VMess tunnel startup is not enabled yet.")
+            .setMessage("Import a VLESS or VMess share link. The profile is stored locally on this device.")
             .setView(editor)
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("SAVE") { _, _ ->
@@ -178,7 +181,7 @@ class MainActivity : Activity() {
                         .putString(KEY_PROXY_SERVER, profile.server)
                         .apply()
                     refreshConfigLabel()
-                    status.text = "${profile.protocol} PROFILE SAVED · ENGINE PENDING"
+                    status.text = "${profile.protocol} PROFILE SAVED · READY"
                 } catch (e: Exception) {
                     status.text = "IMPORT FAILED · ${e.message ?: "INVALID LINK"}"
                 }
@@ -187,7 +190,8 @@ class MainActivity : Activity() {
     }
 
     private fun requestVpnPermissionAndConnect() {
-        if (configText.isNullOrBlank()) {
+        val proxyConfig = prefs.getString(KEY_PROXY_CONFIG, null)
+        if (proxyConfig.isNullOrBlank() && configText.isNullOrBlank()) {
             status.text = "IMPORT A VALID CONFIG FIRST"
             return
         }
@@ -195,6 +199,28 @@ class MainActivity : Activity() {
         if (request != null) {
             @Suppress("DEPRECATION")
             startActivityForResult(request, REQUEST_VPN_PERMISSION)
+        } else {
+            connectSelectedTunnel()
+        }
+    }
+
+    private fun connectSelectedTunnel() {
+        val proxyConfig = prefs.getString(KEY_PROXY_CONFIG, null)
+        if (!proxyConfig.isNullOrBlank()) {
+            status.text = "STARTING LIBBOX…"
+            powerOrb.setState(PowerOrbView.State.CONNECTING)
+            val intent = Intent(this, HVpnService::class.java).apply {
+                action = HVpnService.ACTION_CONNECT
+                putExtra(HVpnService.EXTRA_CONFIG, proxyConfig)
+                putExtra(HVpnService.EXTRA_SOCIAL_BOOST_ONLY, prefs.getBoolean(KEY_SOCIAL_BOOST, false))
+            }
+            try {
+                ContextCompat.startForegroundService(this, intent)
+                status.text = "LIBBOX STARTING…"
+            } catch (e: Exception) {
+                status.text = "START FAILED · ${e.message ?: "TRY AGAIN"}"
+                powerOrb.setState(PowerOrbView.State.DISCONNECTED)
+            }
         } else {
             connectTunnel()
         }
@@ -249,5 +275,6 @@ class MainActivity : Activity() {
         private const val KEY_PROXY_NAME = "proxy_name"
         private const val KEY_PROXY_PROTOCOL = "proxy_protocol"
         private const val KEY_PROXY_SERVER = "proxy_server"
+        private const val KEY_SOCIAL_BOOST = "social_boost_only"
     }
 }
