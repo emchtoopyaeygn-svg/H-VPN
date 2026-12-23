@@ -34,6 +34,44 @@ object SingBoxConfigGenerator {
         isSocialBoostOnly: Boolean = false
     ): String = parse(rawLink, mtu, isSocialBoostOnly).configJson
 
+    /**
+     * Replaces only the proxy outbound's dial address with a scanned literal IP.
+     * The original tls.server_name and transport.headers.Host values are preserved,
+     * so TLS certificate validation/SNI and WebSocket virtual-host routing keep
+     * using the profile's original domain.
+     */
+    @JvmStatic
+    fun withCleanIp(configJson: String, cleanIp: String): String {
+        val ip = cleanIp.trim().removePrefix("[").removeSuffix("]")
+        require(
+            ip.matches(Regex("^[0-9.]+$")) || ip.matches(Regex("^[0-9a-fA-F:.%]+$"))
+        ) { "Clean IP must be an IPv4 or IPv6 literal." }
+        val address = try { java.net.InetAddress.getByName(ip) } catch (e: Exception) {
+            throw IllegalArgumentException("Invalid clean IP address.", e)
+        }
+        require(
+            (ip.contains(':') && address.address.size == 16) ||
+                (!ip.contains(':') && address.address.size == 4 &&
+                    ip.split('.').size == 4 &&
+                    ip.split('.').all { it.toIntOrNull()?.let { n -> n in 0..255 } == true })
+        ) { "Clean IP must be an IPv4 or IPv6 literal." }
+
+        val root = JSONObject(configJson)
+        val outbounds = root.optJSONArray("outbounds")
+            ?: throw IllegalArgumentException("Sing-box config has no outbounds array.")
+        var found = false
+        for (index in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(index) ?: continue
+            if (outbound.optString("tag") == "proxy") {
+                outbound.put("server", address.hostAddress.substringBefore('%'))
+                found = true
+                break
+            }
+        }
+        require(found) { "Sing-box config has no outbound tagged 'proxy'." }
+        return root.toString(2)
+    }
+
     @JvmStatic
     @JvmOverloads
     fun parse(
