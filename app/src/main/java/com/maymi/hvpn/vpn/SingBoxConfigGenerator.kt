@@ -213,7 +213,7 @@ object SingBoxConfigGenerator {
                     .put("tls", JSONObject()
                         .put("enabled", true)
                         .put("server_name", "dns.google"))
-                    .put("detour", "proxy")))
+                    .put("detour", "direct")))
             .put("rules", JSONArray()
                 .put(JSONObject().put("action", "route").put("server", "cloudflare-doh")))
             .put("final", "cloudflare-doh")
