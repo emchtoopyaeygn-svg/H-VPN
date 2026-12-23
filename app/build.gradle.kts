@@ -24,6 +24,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // sing-box native engine (VLESS, VMess, TLS and Reality support)
     implementation("com.github.singbox-libbox:libbox-android:1.14.10")
     // Retained temporarily until the libbox service migration is complete.
