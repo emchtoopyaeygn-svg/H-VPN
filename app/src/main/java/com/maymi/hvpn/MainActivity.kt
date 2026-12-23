@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +25,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var configLabel: TextView
+    private lateinit var powerOrb: PowerOrbView
     private lateinit var backend: GoBackend
     private val worker = Executors.newSingleThreadExecutor()
     private val tunnel = StoredTunnel()
@@ -49,12 +51,24 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.WHITE)
             gravity = Gravity.CENTER
         }
+        powerOrb = PowerOrbView(this).apply {
+            setState(PowerOrbView.State.DISCONNECTED)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                requestVpnPermissionAndConnect()
+            }
+        }
         status = TextView(this).apply {
             text = "DISCONNECTED"
             textSize = 14f
             setTextColor(android.graphics.Color.rgb(148, 163, 184))
             gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 8)
+            setPadding(18, 12, 18, 12)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(24, 34, 49))
+                setStroke(1, android.graphics.Color.rgb(63, 78, 99))
+                cornerRadius = 24f
+            }
         }
         configLabel = TextView(this).apply {
             textSize = 12f
@@ -86,6 +100,7 @@ class MainActivity : Activity() {
             setOnClickListener { disconnectTunnel() }
         }
         root.addView(title, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        root.addView(powerOrb, (150 * resources.displayMetrics.density).toInt(), (150 * resources.displayMetrics.density).toInt())
         root.addView(status, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(configLabel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(importProxy, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -181,13 +196,20 @@ class MainActivity : Activity() {
     private fun connectTunnel() {
         val saved = configText ?: return
         status.text = "CONNECTING…"
+        powerOrb.setState(PowerOrbView.State.CONNECTING)
         worker.execute {
             try {
                 val config = Config.parse(BufferedReader(saved.reader()))
                 backend.setState(tunnel, Tunnel.State.UP, config)
-                runOnUiThread { status.text = "CONNECTED" }
+                runOnUiThread {
+                    status.text = "CONNECTED"
+                    powerOrb.setState(PowerOrbView.State.CONNECTED)
+                }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "CONNECTION FAILED · ${e.message ?: "CHECK CONFIG"}" }
+                runOnUiThread {
+                    status.text = "CONNECTION FAILED · ${e.message ?: "CHECK CONFIG"}"
+                    powerOrb.setState(PowerOrbView.State.DISCONNECTED)
+                }
             }
         }
     }
@@ -197,7 +219,10 @@ class MainActivity : Activity() {
         worker.execute {
             try {
                 backend.setState(tunnel, Tunnel.State.DOWN, null)
-                runOnUiThread { status.text = "DISCONNECTED" }
+                runOnUiThread {
+                    status.text = "DISCONNECTED"
+                    powerOrb.setState(PowerOrbView.State.DISCONNECTED)
+                }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "DISCONNECT FAILED · ${e.message ?: "TRY AGAIN"}" }
             }
