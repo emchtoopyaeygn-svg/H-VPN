@@ -37,7 +37,13 @@ data class ProxyProfile(
             val security = uri.getQueryParameter("security") ?: "none"
             val network = uri.getQueryParameter("type")
                 ?: uri.getQueryParameter("network") ?: "tcp"
-            val name = uri.encodedFragment?.let(Uri::decode)?.takeIf { it.isNotBlank() } ?: server
+            require(network == "tcp" || network == "ws") {
+                "This build currently supports VLESS TCP and WebSocket transports only."
+            }
+            require(security == "none" || security == "tls" || security == "reality") {
+                "Unsupported VLESS security mode: $security"
+            }
+            val name = uri.encodedFragment?.let { Uri.decode(it) }?.takeIf { it.isNotBlank() } ?: server
 
             val outbound = JSONObject()
                 .put("type", "vless")
@@ -80,7 +86,7 @@ data class ProxyProfile(
         }
 
         private fun parseVmess(raw: String): ProxyProfile {
-            val encoded = raw.removePrefix("vmess://").trim()
+            val encoded = raw.substringAfter("://").trim()
             val decoded = decodeBase64(encoded)
             val source = JSONObject(decoded)
             val server = source.optString("add").takeIf { it.isNotBlank() }
@@ -92,6 +98,9 @@ data class ProxyProfile(
                 ?: throw IllegalArgumentException("VMess link has no UUID.")
             val name = source.optString("ps").takeIf { it.isNotBlank() } ?: server
             val network = source.optString("net", "tcp")
+            require(network == "tcp" || network == "ws") {
+                "This build currently supports VMess TCP and WebSocket transports only."
+            }
             val outbound = JSONObject()
                 .put("type", "vmess")
                 .put("tag", "proxy")
