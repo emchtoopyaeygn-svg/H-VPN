@@ -13,7 +13,6 @@ import java.math.BigInteger
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLParameters
@@ -83,6 +82,13 @@ class CleanIpScanner(
 
     /** Returns the fastest authenticated TLS-working candidate, or null. */
     suspend fun findBestIp(
+        candidates: List<String>,
+        targetServerName: String,
+        port: Int = DEFAULT_PORT
+    ): String? = scan(candidates, targetServerName, port).firstOrNull()?.ip
+
+    /** Returns the fastest result including its measured latency. */
+    suspend fun findBestResult(
         candidates: List<String>,
         targetServerName: String,
         port: Int = DEFAULT_PORT
@@ -200,7 +206,7 @@ class CleanIpScanner(
     }
 
     private fun isIpLiteral(value: String): Boolean {
-        if (value.contains(':')) return value.matches(Regex("^[0-9a-fA-F:.%]+$"))
+        if (value.contains(':')) return value.matches(Regex("^[0-9a-fA-F:.]+$"))
         if (!value.matches(Regex("^[0-9.]+$"))) return false
         val parts = value.split('.')
         return parts.size == 4 && parts.all { it.toIntOrNull()?.let { n -> n in 0..255 } == true }
@@ -209,8 +215,7 @@ class CleanIpScanner(
     private fun elapsedMillis(startNanos: Long): Long =
         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
 
-    private fun String.removeBrackets(): String =
-        if (startsWith("/") && contains(':')) removePrefix("/") else this
+    private fun String.removeBrackets(): String = substringBefore('%')
 
     private fun closeQuietly(closeable: Closeable?) {
         try { closeable?.close() } catch (_: Exception) { /* best effort */ }
