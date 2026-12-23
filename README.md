@@ -2,31 +2,38 @@
 
 An Android VPN client project for Myanmar-focused connectivity experiments.
 
-## Current implementation status
+## Current implementation
 
-The Android app currently has a WireGuard import/connect path based on the WireGuard Android tunnel library, plus a VLESS/VMess profile-import prototype:
+The Android app includes two separate VPN backends:
 
-- Import a WireGuard `.conf` file with Android's document picker.
-- Validate it with the WireGuard parser, save it locally, request Android VPN consent, and connect through WireGuard's Go backend.
-- Paste a VLESS or VMess share link and convert supported fields into a sing-box JSON profile.
-- Save that generated profile locally. This is profile preparation only; VLESS/VMess tunnel startup is not implemented yet.
+- **WireGuard:** import a `.conf` file with Android's document picker and connect through the retained WireGuard Go backend.
+- **sing-box / libbox 1.14.10:** import VLESS or VMess share links, or an EDtunnel HTTPS subscription URL. The app fetches the subscription, decodes its Base64 share-link list, selects a VLESS TLS + WebSocket endpoint on port 443 when available, generates a sing-box profile, and starts it through an Android foreground `VpnService`.
 
-Imported configurations contain access credentials and are stored in app-private preferences. Proxy profile storage is not encrypted yet. Do not share profile links or commit them to this repository.
+The libbox Android platform bridge provides TUN setup, protected outbound sockets, interface enumeration and default-network monitoring. Social Boost uses Android per-app VPN routing for the supported social apps; All Apps mode excludes H-VPN itself from its own tunnel.
 
-**This is not yet a complete VLESS/VMess VPN client.** The libbox AAR is included and resolves in CI, but the Android PlatformInterface, TUN file-descriptor handoff, CommandServer lifecycle, and native config validation still need implementation. Physical-device runtime testing has not been done.
+**Verification status:** the GitHub Actions debug APK build succeeds on branch `feat/initial-android-vpn`. This confirms compilation and packaging only. It does not prove a successful live tunnel, DNS behavior, IP egress, or split-tunnel behavior on a physical phone. Those still require device testing.
 
-## Remaining implementation
+## EDtunnel backend setup
 
-1. Integrate the official libbox Android API with a real foreground `VpnService`, Android VPN consent, TUN lifecycle, and truthful connection-state reporting.
-2. Validate generated profiles with libbox before enabling VLESS/VMess Connect.
-3. Add subscription URL import, Cloudflare Workers WebSocket+TLS, Reality, Clean-IP selection, Social Boost split tunneling, and All Apps mode.
-4. Add encrypted local profile storage and test on a physical Android device.
-5. Choose any default free provider only after checking account requirements, expiry, privacy policy, and Myanmar reachability. The app must not silently use unknown community servers.
+H-VPN does not deploy a Worker into a user's Cloudflare account automatically. Deploy and configure the Worker first:
 
-## Cost and safety constraints
+1. Open the official [6Kmfi6HP/EDtunnel repository](https://github.com/6Kmfi6HP/EDtunnel) and use its **Deploy on Worker.dev** quick-deployment option.
+2. In the deployed Worker, open **Settings → Variables** and add `UUID` with a newly generated UUID value. Keep the UUID private; do not put it in this repository or send it in chat.
+3. Save and deploy the Worker. Its public address will look like `https://YOUR-WORKER.workers.dev`.
+4. In H-VPN, choose **IMPORT VLESS / VMESS / EDtunnel**, then paste the private subscription address `https://YOUR-WORKER.workers.dev/sub/YOUR-UUID`.
+5. H-VPN downloads and selects a supported VLESS entry. To refresh the selected server list later, import the subscription URL again.
 
-No paid hosting, paid API, subscription, or user-supplied secret is part of the project plan. A free server can disappear at any time, and no app can guarantee access on every Myanmar carrier or Wi-Fi network. Community VPN operators may observe connection metadata or traffic; use only endpoints you trust.
+EDtunnel's subscription is a Base64-encoded list containing VLESS and Trojan links. H-VPN currently imports VLESS/VMess only; Trojan-only subscriptions are not supported. The selected EDtunnel entry uses TLS + WebSocket when available. EDtunnel may also need a working `PROXYIP` setting for reliable outbound connectivity; Cloudflare Worker deployment alone does not guarantee that every destination will be reachable from every network.
+
+The subscription URL contains the UUID and should be treated as a private access link. Do not paste it into public issues or share it with untrusted people.
+
+## Privacy and security notes
+
+- Imported configurations contain access credentials and are stored in app-private preferences. Local profile storage is not encrypted yet.
+- The app does not silently select an unknown public VPN provider.
+- A Cloudflare Worker operator and Cloudflare may process connection metadata; this is not an anonymity service.
+- No paid hosting, paid API, or paid subscription is required by the current project plan. Free endpoints can change or stop working at any time.
 
 ## Build target
 
-The current debug build is restricted to `arm64-v8a` to reduce APK size for the target Redmi device. It is not a universal APK.
+The debug APK is restricted to `arm64-v8a`, matching the target Redmi device. It is not a universal APK. CI builds the debug artifact through GitHub Actions.
