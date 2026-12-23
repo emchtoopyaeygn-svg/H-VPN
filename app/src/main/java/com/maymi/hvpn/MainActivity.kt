@@ -257,6 +257,19 @@ class MainActivity : Activity() {
     }
 
     private fun disconnectTunnel() {
+        val proxyConfig = prefs.getString(KEY_PROXY_CONFIG, null)
+        if (!proxyConfig.isNullOrBlank()) {
+            try {
+                startService(Intent(this, HVpnService::class.java).setAction(HVpnService.ACTION_DISCONNECT))
+            } catch (e: Exception) {
+                status.text = "DISCONNECT REQUEST FAILED · ${e.message ?: "TRY AGAIN"}"
+            }
+        }
+        if (configText.isNullOrBlank()) {
+            status.text = "DISCONNECTED"
+            powerOrb.setState(PowerOrbView.State.DISCONNECTED)
+            return
+        }
         status.text = "DISCONNECTING…"
         worker.execute {
             try {
