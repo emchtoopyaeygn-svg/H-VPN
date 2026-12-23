@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 24)
         }
         val importProxy = Button(this).apply {
-            text = "IMPORT VLESS / VMESS LINK"
+            text = "IMPORT VLESS / VMESS / EDtunnel"
             setOnClickListener { showProxyImportDialog() }
         }
         val import = Button(this).apply {
@@ -167,7 +167,7 @@ class MainActivity : Activity() {
 
     private fun showProxyImportDialog() {
         val editor = EditText(this).apply {
-            hint = "Paste a vless:// or vmess:// link"
+            hint = "Paste vless://, vmess://, or https://…/sub/UUID"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 3
             maxLines = 7
@@ -177,22 +177,31 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Import proxy link")
-            .setMessage("Import a VLESS or VMess share link. The profile is stored locally on this device.")
+            .setMessage("Import a VLESS / VMess link or an EDtunnel HTTPS subscription URL. The selected profile is stored locally on this device.")
             .setView(editor)
             .setNegativeButton("CANCEL", null)
-            .setPositiveButton("SAVE") { _, _ ->
-                try {
-                    val profile = ProxyProfile.parse(editor.text.toString())
-                    prefs.edit()
-                        .putString(KEY_PROXY_CONFIG, profile.singBoxConfig)
-                        .putString(KEY_PROXY_NAME, profile.name)
-                        .putString(KEY_PROXY_PROTOCOL, profile.protocol)
-                        .putString(KEY_PROXY_SERVER, profile.server)
-                        .apply()
-                    refreshConfigLabel()
-                    status.text = "${profile.protocol} PROFILE SAVED · READY"
-                } catch (e: Exception) {
-                    status.text = "IMPORT FAILED · ${e.message ?: "INVALID LINK"}"
+            .setPositiveButton("IMPORT") { _, _ ->
+                val input = editor.text.toString()
+                status.text = "IMPORTING PROFILE…"
+                worker.execute {
+                    try {
+                        val profile = ProxyProfile.parseInput(input)
+                        runOnUiThread {
+                            prefs.edit()
+                                .putString(KEY_PROXY_CONFIG, profile.singBoxConfig)
+                                .putString(KEY_PROXY_NAME, profile.name)
+                                .putString(KEY_PROXY_PROTOCOL, profile.protocol)
+                                .putString(KEY_PROXY_SERVER, profile.server)
+                                .putString(KEY_PROXY_SUBSCRIPTION, input.takeIf { it.trim().startsWith("https://", true) })
+                                .apply()
+                            refreshConfigLabel()
+                            status.text = "${profile.protocol} PROFILE SAVED · READY"
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            status.text = "IMPORT FAILED · ${e.message ?: "INVALID LINK"}"
+                        }
+                    }
                 }
             }
             .show()
@@ -297,6 +306,7 @@ class MainActivity : Activity() {
         private const val KEY_PROXY_NAME = "proxy_name"
         private const val KEY_PROXY_PROTOCOL = "proxy_protocol"
         private const val KEY_PROXY_SERVER = "proxy_server"
+        private const val KEY_PROXY_SUBSCRIPTION = "proxy_subscription_url"
         private const val KEY_SOCIAL_BOOST = "social_boost_only"
     }
 }
