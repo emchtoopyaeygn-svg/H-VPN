@@ -22,16 +22,25 @@ object SingBoxConfigGenerator {
         val protocol: String,
         val server: String,
         val port: Int,
-        val configJson: String
+        val configJson: String,
+        val isSocialBoostOnly: Boolean
     )
 
     @JvmStatic
     @JvmOverloads
-    fun generate(rawLink: String, mtu: Int = 1500): String = parse(rawLink, mtu).configJson
+    fun generate(
+        rawLink: String,
+        mtu: Int = 1500,
+        isSocialBoostOnly: Boolean = false
+    ): String = parse(rawLink, mtu, isSocialBoostOnly).configJson
 
     @JvmStatic
     @JvmOverloads
-    fun parse(rawLink: String, mtu: Int = 1500): ParsedProfile {
+    fun parse(
+        rawLink: String,
+        mtu: Int = 1500,
+        isSocialBoostOnly: Boolean = false
+    ): ParsedProfile {
         require(mtu in 1280..9000) { "MTU must be between 1280 and 9000." }
         val raw = rawLink.trim()
         require(raw.isNotEmpty()) { "Paste a VLESS or VMess link first." }
@@ -40,7 +49,14 @@ object SingBoxConfigGenerator {
             raw.startsWith("vmess://", true) -> parseVmess(raw)
             else -> throw IllegalArgumentException("Only vless:// and vmess:// links are supported.")
         }
-        return parsed.copy(configJson = buildConfig(parsed.outbound, mtu))
+        return ParsedProfile(
+            name = parsed.name,
+            protocol = parsed.protocol,
+            server = parsed.server,
+            port = parsed.port,
+            configJson = buildConfig(parsed.outbound, mtu),
+            isSocialBoostOnly = isSocialBoostOnly
+        )
     }
 
     private data class OutboundProfile(
