@@ -192,7 +192,6 @@ class MainActivity : Activity() {
                                 .putString(KEY_PROXY_NAME, profile.name)
                                 .putString(KEY_PROXY_PROTOCOL, profile.protocol)
                                 .putString(KEY_PROXY_SERVER, profile.server)
-                                .putString(KEY_PROXY_SUBSCRIPTION, input.takeIf { it.trim().startsWith("https://", true) })
                                 .apply()
                             refreshConfigLabel()
                             status.text = "${profile.protocol} PROFILE SAVED · READY"
@@ -306,7 +305,6 @@ class MainActivity : Activity() {
         private const val KEY_PROXY_NAME = "proxy_name"
         private const val KEY_PROXY_PROTOCOL = "proxy_protocol"
         private const val KEY_PROXY_SERVER = "proxy_server"
-        private const val KEY_PROXY_SUBSCRIPTION = "proxy_subscription_url"
         private const val KEY_SOCIAL_BOOST = "social_boost_only"
     }
 }
