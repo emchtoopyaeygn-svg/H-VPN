@@ -11,6 +11,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        // Htoo's Redmi Note 15 Pro+ is arm64; avoid bundling three unused native runtimes.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
