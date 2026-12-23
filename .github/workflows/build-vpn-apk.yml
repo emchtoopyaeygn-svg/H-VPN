@@ -20,20 +20,6 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Inspect libbox 1.14.10 API
-        if: always()
-        shell: bash
-        run: |
-          AAR="$(find ~/.gradle/caches/modules-2/files-2.1 -name '*.aar' -path '*libbox*' -print -quit)"
-          echo "AAR=$AAR"
-          if [ -z "$AAR" ]; then exit 0; fi
-          unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
-          echo "===== relevant classes ====="
-          jar tf /tmp/libbox-classes.jar | grep -E '(String|NetworkInterface|InterfaceUpdate|NeighborUpdate|Iterator).*class$' | head -100 || true
-          for cls in StringIterator NetworkInterface NetworkInterfaceIterator InterfaceUpdateListener NeighborUpdateListener TunOptions Address RoutePrefix; do
-            echo "===== $cls ====="
-            javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$cls" || true
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: H-VPN-debug
