@@ -195,7 +195,7 @@ class HVpnPlatformInterface(private val vpn: VpnService) : PlatformInterface {
                 mtu = runCatching { ni.mtu }.getOrDefault(0)
                 this.name = name
                 addresses = HvpStringIterator(ni.interfaceAddresses.map {
-                    val address = if (it.address() is Inet6Address) it.address().hostAddress else it.address().hostAddress
+                    val address = it.address.hostAddress
                     "$address/${it.networkPrefixLength}"
                 })
                 var flags = 0
