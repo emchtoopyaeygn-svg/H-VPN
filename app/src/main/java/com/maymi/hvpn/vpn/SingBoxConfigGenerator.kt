@@ -80,6 +80,7 @@ object SingBoxConfigGenerator {
             .put("server", server)
             .put("server_port", port)
             .put("uuid", uuid)
+            .put("domain_resolver", "cloudflare-doh")
 
         query["flow"]?.takeIf { it.isNotBlank() }?.let { outbound.put("flow", it) }
 
@@ -154,6 +155,7 @@ object SingBoxConfigGenerator {
             .put("uuid", uuid)
             .put("security", source.optString("scy").ifBlank { "auto" })
             .put("alter_id", source.optInt("aid", 0))
+            .put("domain_resolver", "cloudflare-doh")
 
         val tlsEnabled = source.optString("tls").equals("tls", true) ||
             source.optString("tls").equals("true", true)
@@ -201,7 +203,7 @@ object SingBoxConfigGenerator {
                     .put("tls", JSONObject()
                         .put("enabled", true)
                         .put("server_name", "cloudflare-dns.com"))
-                    .put("detour", "proxy"))
+                    .put("detour", "direct"))
                 .put(JSONObject()
                     .put("type", "https")
                     .put("tag", "google-doh")
