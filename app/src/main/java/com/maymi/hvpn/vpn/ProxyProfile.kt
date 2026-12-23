@@ -53,7 +53,7 @@ data class ProxyProfile(
                 requestMethod = "GET"
                 connectTimeout = 15000
                 readTimeout = 20000
-                instanceFollowRedirects = true
+                instanceFollowRedirects = false
                 setRequestProperty("Accept", "text/plain")
                 setRequestProperty("User-Agent", "H-VPN-Android")
             }
