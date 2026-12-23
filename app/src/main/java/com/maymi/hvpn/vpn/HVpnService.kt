@@ -38,10 +38,9 @@ class HVpnService : VpnService() {
      * Normal mode: all apps use VPN except this app itself.
      */
     fun applyApplicationRouting(
-        builder: Builder,
+        builder: VpnService.Builder,
         isSocialBoostOnly: Boolean
     ): List<String> {
-        val packageManager = packageManager
         return if (isSocialBoostOnly) {
             val installed = getInstalledSocialPackages(this)
             require(installed.isNotEmpty()) {
