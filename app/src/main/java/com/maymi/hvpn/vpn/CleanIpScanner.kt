@@ -7,11 +7,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.math.BigInteger
-import java.net.Inet4Address
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -92,7 +90,7 @@ class CleanIpScanner(
 
     private suspend fun probe(ip: String, sniHost: String, port: Int): Result? {
         return try {
-            withTimeout(timeoutMs) {
+            withTimeoutOrNull(timeoutMs) {
                 withContext(Dispatchers.IO) {
                     val startedAt = System.nanoTime()
                     val address = parseIpLiteral(ip)
@@ -133,8 +131,10 @@ class CleanIpScanner(
                     }
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            // Unreachable, timeout, TLS alert, or certificate mismatch => not working.
+            // Unreachable, TLS alert, or certificate mismatch => not working.
             null
         }
     }
